@@ -407,7 +407,7 @@ impl Post {
 			let awards = Awards::parse(&data["all_awardings"]);
 
 			// selftext_html is set for text posts when browsing.
-			let mut body = rewrite_urls(&body_html(post, "selftext", "selftext_html"));
+			let mut body = add_image_sizes(&data["media_metadata"], rewrite_urls(&body_html(post, "selftext", "selftext_html")));
 			if body.is_empty() {
 				body = rewrite_urls(&val(post, "body_html"));
 			}
@@ -1089,7 +1089,7 @@ pub async fn parse_post(post: &Value) -> Post {
 			get_setting("REDLIB_PUSHSHIFT_FRONTEND").unwrap_or_else(|| String::from(crate::config::DEFAULT_PUSHSHIFT_FRONTEND)),
 		)
 	} else {
-		rewrite_urls(&body_html(post, "selftext", "selftext_html"))
+		add_image_sizes(&post["data"]["media_metadata"], rewrite_urls(&body_html(post, "selftext", "selftext_html")))
 	};
 
 	// Build a post using data parsed from Reddit post API
@@ -1644,11 +1644,40 @@ pub fn rewrite_emotes(media_metadata: &Value, comment: String) -> String {
 	// Call rewrite_urls() to transform any other Reddit links
 	let comment = rewrite_urls(&comment);
 
-	if enable_giphy() {
-		rewrite_giphy_links(&comment)
-	} else {
-		comment
+	let comment = if enable_giphy() { rewrite_giphy_links(&comment) } else { comment };
+	add_image_sizes(media_metadata, comment)
+}
+
+// Pictures and Giphy videos embedded by rewrite_urls and rewrite_giphy_links, capturing the ID.
+// The ID can come after the post's title: some-title-v0-ID.png
+static EMBED_REGEX: LazyLock<Regex> =
+	LazyLock::new(|| Regex::new(r#"(?:<img loading="lazy"|<video class="giphy-embed") src="/(?:(?:preview/pre|img)/(?:[\w-]*-v0-)?(\w+)\.\w+[^"]*|giphy/(\w+)/mp4)""#).unwrap());
+
+/// The attribute that lets style.css keep space for a picture while it loads, empty if its size isn't known
+pub fn size_style(width: &Value, height: &Value) -> String {
+	match (width.as_u64(), height.as_u64()) {
+		(Some(width @ 1..), Some(height @ 1..)) => format!(" style=\"--w: {width}; --h: {height}\""),
+		_ => String::new(),
 	}
+}
+
+/// Add the sizes Reddit gives for the pictures in a text, so that the browser keeps space for them while they load
+fn add_image_sizes(media_metadata: &Value, html: String) -> String {
+	if !media_metadata.is_object() {
+		return html;
+	}
+	EMBED_REGEX
+		.replace_all(&html, |caps: &regex::Captures<'_>| {
+			let media = if let Some(id) = caps.get(2) {
+				let id = format!("giphy|{}", id.as_str());
+				media_metadata.get(&id).or_else(|| media_metadata.get(format!("{id}|downsized")))
+			} else {
+				media_metadata.get(&caps[1])
+			};
+			let size = media.map(|media| size_style(&media["s"]["x"], &media["s"]["y"])).unwrap_or_default();
+			format!("{}{size}", &caps[0])
+		})
+		.to_string()
 }
 
 /// Format vote count to a string that will be displayed.
@@ -2411,8 +2440,8 @@ mod tests {
 	}
 
 	use super::{
-		deflate_compress, deflate_decompress, format_num, format_url, normalize_share_base, render_bullet_lists, rewrite_emotes, rewrite_urls, share_base, url_path_basename,
-		Post, Preferences,
+		add_image_sizes, deflate_compress, deflate_decompress, format_num, format_url, normalize_share_base, render_bullet_lists, rewrite_emotes, rewrite_urls, share_base,
+		url_path_basename, Post, Preferences,
 	};
 	use super::{page_feed_url, prefix_relative_urls, Media};
 	use serde_json::{json, Value};
@@ -2766,6 +2795,32 @@ mod tests {
 		let (tx, rx) = std::sync::mpsc::channel();
 		std::thread::spawn(move || tx.send(rewrite_urls(&input)));
 		assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)).expect("rewrite_urls took over 5s"), output);
+	}
+
+	#[test]
+	fn image_sizes_come_from_media_metadata() {
+		let metadata = json!({
+			"6awags382xo31": { "s": { "x": 2560, "y": 1440 } },
+			"abc": { "s": { "x": 10, "y": 0 } },
+			"giphy|gif1|downsized": { "s": { "x": 480, "y": 270 } }
+		});
+		let sized = |src: &str| format!(r#"<img loading="lazy" src="{src}" style="--w: 2560; --h: 1440">"#);
+		let plain = |src: &str| format!(r#"<img loading="lazy" src="{src}">"#);
+		for src in [
+			"/preview/pre/6awags382xo31.png?width=640&amp;s=9c",
+			"/preview/pre/a-title-v0-6awags382xo31.png?s=9c",
+			"/img/6awags382xo31.gif",
+		] {
+			assert_eq!(add_image_sizes(&metadata, plain(src)), sized(src));
+			assert_eq!(add_image_sizes(&serde_json::Value::Null, plain(src)), plain(src));
+		}
+		for src in ["/preview/pre/unknown.png", "/preview/pre/abc.png"] {
+			assert_eq!(add_image_sizes(&metadata, plain(src)), plain(src));
+		}
+		assert_eq!(
+			add_image_sizes(&metadata, r#"<video class="giphy-embed" src="/giphy/gif1/mp4" autoplay>"#.to_string()),
+			r#"<video class="giphy-embed" src="/giphy/gif1/mp4" style="--w: 480; --h: 270" autoplay>"#
+		);
 	}
 
 	#[test]

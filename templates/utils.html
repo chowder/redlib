@@ -111,12 +111,12 @@
         {% if post.post_type == "image" %}
             <div class="post_media_content">
                 <a href="{{ post.media.url }}" class="post_media_image" >
-                    <img width="100%" height="100%" loading="lazy" alt="Post image" src="{{ post.media.url }}"/>
+                    <img width="100%" height="100%" loading="lazy" alt="Post image" src="{{ post.media.url }}"{% if post.media.width > 0 && post.media.height > 0 %} style="--w: {{ post.media.width }}; --h: {{ post.media.height }}"{% endif %}/>
                 </a>
             </div>
         {% else if post.post_type == "gif" %}
             <div class="post_media_content">
-                <video class="post_media_video post_media_gif" src="{{ post.media.url }}" poster="{{ post.media.poster }}" autoplay muted loop playsinline><a href={{ post.media.url }}>GIF</a></video>
+                <video class="post_media_video post_media_gif" src="{{ post.media.url }}"{% if post.media.width > 0 && post.media.height > 0 %} style="--w: {{ post.media.width }}; --h: {{ post.media.height }}"{% endif %} poster="{{ post.media.poster }}" autoplay muted loop playsinline><a href={{ post.media.url }}>GIF</a></video>
             </div>
         {% else if post.post_type == "video" %}
             {% if prefs.use_hls == "on" && !post.media.alt_url.is_empty() %}
@@ -130,7 +130,7 @@
                 <script src="/playHLSVideo.js?v={{ crate::utils::short_git_hash() }}"></script>
             {% else %}
                 <div class="post_media_content">
-                    <video class="post_media_video" src="{{ post.media.url }}" preload="metadata" controls {% if prefs.autoplay_videos == "on" %}autoplay muted{% endif %} loop><a href={{ post.media.url }}>Video</a></video>
+                    <video class="post_media_video" src="{{ post.media.url }}"{% if post.media.width > 0 && post.media.height > 0 %} style="--w: {{ post.media.width }}; --h: {{ post.media.height }}"{% endif %} preload="metadata" controls {% if prefs.autoplay_videos == "on" %}autoplay muted{% endif %} loop><a href={{ post.media.url }}>Video</a></video>
                 </div>
                 {{ render_hls_notification(post.permalink[1..]) }}
             {% endif %}
@@ -138,7 +138,7 @@
             <div class="gallery">
                 {% for image in post.gallery -%}
                     <figure>
-                        <a href="{{ image.url }}" ><img loading="lazy" alt="Gallery image" src="{{ image.url }}"/></a>
+                        <a href="{{ image.url }}" ><img loading="lazy" alt="Gallery image" src="{{ image.url }}"{% if image.width > 0 && image.height > 0 %} style="--w: {{ image.width }}; --h: {{ image.height }}"{% endif %}/></a>
                         <figcaption>
                             <p>{{ image.caption }}</p>
                             {% if image.outbound_url.len() > 0 %}
@@ -270,7 +270,7 @@
         {% if (prefs.layout.is_empty() || prefs.layout == "card") && post.post_type == "image" %}
             <div class="post_media_content">
                 <a href="{{ post.media.url }}" class="post_media_image {% if post.media.height < post.media.width*2 %}short{% endif %}" >
-                    <img width="100%" height="100%" loading="lazy" alt="Post image" src="{{ post.media.url }}"/>
+                    <img width="100%" height="100%" loading="lazy" alt="Post image" src="{{ post.media.url }}"{% if post.media.width > 0 && post.media.height > 0 %} style="--w: {{ post.media.width }}; --h: {{ post.media.height }}"{% endif %}/>
                 </a>
             </div>
         {% else if (prefs.layout.is_empty() || prefs.layout == "card") && post.post_type == "gif" %}

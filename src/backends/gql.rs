@@ -9,7 +9,7 @@ use super::{json as reddit_json, Backend, Failure, Fetch, Kind};
 use crate::client::{CLIENT, OAUTH_CLIENT};
 use crate::errors::Problem;
 use crate::oauth::force_refresh_token;
-use crate::utils::{enable_gql, format_url, is_safe_link, opt_in_gated, opt_in_quarantined, param};
+use crate::utils::{enable_gql, format_url, is_safe_link, opt_in_gated, opt_in_quarantined, param, size_style};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use cached::proc_macro::cached;
 use chrono::DateTime;
@@ -1290,7 +1290,8 @@ fn element(node: &Value, media: &Value) -> String {
 				.as_str()
 				.map(|c| format!("<figcaption>{}</figcaption>", htmlescape::encode_minimal(c)))
 				.unwrap_or_default();
-			format!("<figure><a href=\"{src}\"><img src=\"{src}\" loading=\"lazy\"></a>{caption}</figure>")
+			let size = size_style(&item["width"], &item["height"]);
+			format!("<figure><a href=\"{src}\"><img src=\"{src}\" loading=\"lazy\"{size}></a>{caption}</figure>")
 		}
 		"table" => table(node, media),
 		// Unknown elements: keep their content
@@ -1630,12 +1631,12 @@ mod tests {
 			{ "e": "c/", "t": "y", "l": true },
 			{ "e": "img", "id": "i", "c": "cap <1>" },
 		]}]);
-		let media = json_value!([{ "id": "i", "url": "https://i.redd.it/i.png" }]);
+		let media = json_value!([{ "id": "i", "url": "https://i.redd.it/i.png", "width": 640, "height": 480 }]);
 		assert_eq!(
 			render(&doc, &media),
 			concat!(
 				r#"<p><u>u</u><span class="md-spoiler-text">s</span><a href="/p/x">p/x</a><a href="/c/y">/c/y</a>"#,
-				r#"<figure><a href="/img/i.png"><img src="/img/i.png" loading="lazy"></a><figcaption>cap &lt;1&gt;</figcaption></figure></p>"#,
+				r#"<figure><a href="/img/i.png"><img src="/img/i.png" loading="lazy" style="--w: 640; --h: 480"></a><figcaption>cap &lt;1&gt;</figcaption></figure></p>"#,
 			)
 		);
 	}

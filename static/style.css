@@ -1609,6 +1609,27 @@ a.search_subreddit:hover .search_subreddit_name {
     vertical-align: bottom;
 }
 
+/* Pictures with a known size (--w and --h) keep their space while they load. "auto" leaves the shape to the picture itself afterwards */
+:is(.post_media_image, .gallery, .post_body, .comment_body) img[style*="--w"] {
+    aspect-ratio: auto var(--w) / var(--h);
+    width: min(100%, var(--w) * 1px);
+    height: auto;
+}
+
+/* Otherwise these are only as wide as the pictures loaded so far, so 0 at first */
+.post_media_content:has(> .post_media_image > img[style*="--w"]),
+.gallery:has(img[style*="--w"]) {
+    width: 100%;
+}
+
+.post_media_image.short img[style*="--w"] {
+    width: min(100%, var(--w) * 1px, 512px * var(--w) / var(--h));
+}
+
+.giphy-embed[style] {
+    aspect-ratio: auto var(--w) / var(--h);
+}
+
 .gallery .outbound_url {
     color: var(--accent);
     text-overflow: ellipsis;
