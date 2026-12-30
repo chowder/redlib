@@ -1480,7 +1480,7 @@ fn highlight(lang: &str, code: &str) -> String {
 	use syntect::util::LinesWithEndings;
 	let plain = || format!("<pre><code>{}</code></pre>", htmlescape::encode_minimal(code));
 	let Some(syntax) = Some(lang)
-		.filter(|lang| !lang.is_empty() && code.len() <= HIGHLIGHT_MAX_LEN)
+		.filter(|lang| !lang.is_empty() && code.len() <= HIGHLIGHT_MAX_LEN && !disable_highlighting())
 		.and_then(|lang| SYNTAXES.find_syntax_by_token(lang))
 	else {
 		return plain();
@@ -1906,6 +1906,10 @@ pub fn enable_gql() -> bool {
 
 pub fn disable_compression() -> bool {
 	get_setting("REDLIB_DISABLE_COMPRESSION").is_some_and(|val| val == "on")
+}
+
+pub fn disable_highlighting() -> bool {
+	get_setting("REDLIB_DISABLE_HIGHLIGHTING").is_some_and(|val| val == "on")
 }
 
 /// Extra "more comments" requests a scraped post page makes up front.

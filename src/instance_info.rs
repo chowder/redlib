@@ -145,6 +145,7 @@ impl InstanceInfo {
 				["Full URL", &effective(&self.config.full_url, "none")],
 				["Remove default feeds", &effective(&self.config.default_remove_default_feeds, "off")],
 				["Compression disabled", &effective(&self.config.disable_compression, "off")],
+				["Highlighting disabled", &effective(&self.config.disable_highlighting, "off")],
 			])
 			.with_header_row(["Settings"]),
 		);

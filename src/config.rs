@@ -235,7 +235,10 @@ pub struct Config {
 	pub(crate) endpoints_duplicates: Option<String>,
 
 	#[serde(rename = "REDLIB_DISABLE_COMPRESSION")]
-	pub(crate) disable_compression: Option<String>
+	pub(crate) disable_compression: Option<String>,
+
+	#[serde(rename = "REDLIB_DISABLE_HIGHLIGHTING")]
+	pub(crate) disable_highlighting: Option<String>,
 }
 
 impl Config {
@@ -344,6 +347,7 @@ impl Config {
 			endpoints_wiki: parse("REDLIB_ENDPOINTS_WIKI"),
 			endpoints_duplicates: parse("REDLIB_ENDPOINTS_DUPLICATES"),
 			disable_compression: parse("REDLIB_DISABLE_COMPRESSION"),
+			disable_highlighting: parse("REDLIB_DISABLE_HIGHLIGHTING"),
 		}
 	}
 }
@@ -437,6 +441,7 @@ fn get_setting_from_config(name: &str, config: &Config) -> Option<String> {
 		"REDLIB_ENDPOINTS_WIKI" => config.endpoints_wiki.clone(),
 		"REDLIB_ENDPOINTS_DUPLICATES" => config.endpoints_duplicates.clone(),
 		"REDLIB_DISABLE_COMPRESSION" => config.disable_compression.clone(),
+		"REDLIB_DISABLE_HIGHLIGHTING" => config.disable_highlighting.clone(),
 		_ => None,
 	}
 }
@@ -591,6 +596,13 @@ mod tests {
 		assert_eq!(get_setting("REDLIB_SCRAPE_COMMENT_PREFETCH"), Some("0".into()));
 		assert_eq!(get_setting("REDLIB_ENABLE_RSS"), Some("off".into()));
 		assert_eq!(get_setting("REDLIB_DEFAULT_SUBSCRIPTIONS"), Some("rust".into()));
+	}
+
+	#[test]
+	#[sealed_test(env = [("REDLIB_DISABLE_HIGHLIGHTING", "on")])]
+	fn test_disable_highlighting() {
+		let html = crate::utils::markdown_html("```rust\nlet x = 1;\n```");
+		assert!(html.contains("<pre><code>let x = 1;\n</code></pre>"), "{html}");
 	}
 
 	#[test]
