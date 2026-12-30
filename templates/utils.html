@@ -292,7 +292,7 @@
                 {{ render_hls_notification(format!("{}%23{}", &self.url[1..].replace("&", "%26").replace("+", "%2B"), post.id)) }}
             {% endif %}
         {% else if post.post_type != "self" %}
-            <a class="post_thumbnail{% if post.thumbnail.url.is_empty() %} no_thumbnail{% endif %}" href="{% if post.post_type == "link" %}{{ post.media.url }}{% else %}{{ post.permalink }}{% endif %}" rel="nofollow">
+            <a class="post_thumbnail{% if post.thumbnail.url.is_empty() %} no_thumbnail{% endif %}" href="{% if post.post_type == "link" %}{{ post.media.url }}{% else %}{{ post.permalink }}{% endif %}" rel="nofollow"{% let (width, height) = post.media_size() %}{% if width > 0 && height > 0 %} style="--w: {{ width }}; --h: {{ height }}"{% endif %}>
                 {% if post.thumbnail.url.is_empty() %}
                     <svg viewBox="0 0 100 106" width="140" height="53" xmlns="http://www.w3.org/2000/svg">
                         <title>Thumbnail</title>

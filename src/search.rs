@@ -493,6 +493,35 @@ mod tests {
 		}
 	}
 
+	#[tokio::test]
+	async fn test_feed_thumbnails_carry_the_media_size() {
+		let preview = serde_json::json!({ "images": [{ "source": { "url": "https://preview.redd.it/a.jpg", "width": 300, "height": 900 } }] });
+		let post = |extra: serde_json::Value| {
+			let mut data = serde_json::json!({ "id": "abc", "title": "t", "subreddit": "test", "permalink": "/r/test/comments/abc/t/", "preview": preview });
+			data.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+			serde_json::json!({ "kind": "t3", "data": data })
+		};
+		let image = post(serde_json::json!({ "post_hint": "image", "domain": "i.redd.it", "url": "https://i.redd.it/a.jpg" }));
+		let gallery = post(serde_json::json!({
+			"is_gallery": true, "url": "https://www.reddit.com/gallery/abc",
+			"gallery_data": { "items": [{ "media_id": "x" }] },
+			"media_metadata": { "x": { "m": "image/jpg", "s": { "u": "https://preview.redd.it/x.jpg", "x": 600, "y": 800 } } },
+		}));
+		let link = post(serde_json::json!({ "url": "https://example.com/" }));
+		for (post, style) in [(image, Some("--w: 300; --h: 900")), (gallery, Some("--w: 600; --h: 800")), (link, None)] {
+			let mut results = page("posts", "", "");
+			results.url = "/search?q=t".to_string();
+			results.prefs.layout = "clean".to_string();
+			results.posts.push(utils::parse_post(&post).await);
+			let html = results.render().unwrap();
+			let thumbnail = html.split(r#"<a class="post_thumbnail"#).nth(1).and_then(|rest| rest.split('>').next()).unwrap();
+			match style {
+				Some(style) => assert!(thumbnail.contains(&format!(r#"style="{style}""#)), "{thumbnail}"),
+				None => assert!(!thumbnail.contains("--w"), "{thumbnail}"),
+			}
+		}
+	}
+
 	#[test]
 	fn test_nsfw_missing_banner_links_its_help_entry() {
 		let mut results = page("posts", "relevance", "");

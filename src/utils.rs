@@ -376,6 +376,15 @@ pub struct Post {
 }
 
 impl Post {
+	/// Width and height of what the post shows first, or zeros if unknown. Thumbnails can be cropped, so theirs don't tell
+	pub fn media_size(&self) -> (i64, i64) {
+		match self.post_type.as_str() {
+			"image" | "gif" | "video" => (self.media.width, self.media.height),
+			"gallery" => self.gallery.first().map_or((0, 0), |image| (image.width, image.height)),
+			_ => (0, 0),
+		}
+	}
+
 	/// Fetch posts of a user or subreddit and return a vector of posts and the "after" value
 	pub async fn fetch(path: &str, quarantine: bool) -> Result<(Vec<Self>, String), String> {
 		Self::fetch_from(path, quarantine).await.map(|(posts, after, _)| (posts, after))
