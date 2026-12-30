@@ -158,7 +158,7 @@
                 {% endfor %}
             </div>
         {% endif %}
-        {% if prefs.use_hls == "on" %}
+        {% if crate::utils::feed_has_hls(posts, prefs) %}
             <script src="/hls.min.js?v={{ crate::utils::short_git_hash() }}"></script>
             <script src="/playHLSVideo.js?v={{ crate::utils::short_git_hash() }}"></script>
         {% endif %}

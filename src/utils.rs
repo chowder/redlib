@@ -1904,6 +1904,16 @@ pub fn enable_gql() -> bool {
 	get_setting("REDLIB_ENABLE_GQL").is_none_or(|val| val != "off")
 }
 
+/// Whether a feed of `posts` shows a video that needs hls.js: only the card
+/// layout plays videos in the feed, see `post_in_list` in `templates/utils.html`.
+pub fn feed_has_hls(posts: &[Post], prefs: &Preferences) -> bool {
+	prefs.use_hls == "on"
+		&& (prefs.layout.is_empty() || prefs.layout == "card")
+		&& posts
+			.iter()
+			.any(|post| post.post_type == "video" && !post.media.alt_url.is_empty() && !(post.flags.nsfw && prefs.show_nsfw != "on"))
+}
+
 pub fn disable_compression() -> bool {
 	get_setting("REDLIB_DISABLE_COMPRESSION").is_some_and(|val| val == "on")
 }
@@ -2325,6 +2335,28 @@ fn get_mime_type(url: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+	#[test]
+	fn test_feed_has_hls() {
+		let post = |data: serde_json::Value| futures_lite::future::block_on(super::parse_post(&serde_json::json!({ "kind": "t3", "data": data })));
+		let video = |nsfw: bool| {
+			post(serde_json::json!({ "over_18": nsfw, "secure_media": { "reddit_video": {
+				"fallback_url": "https://v.redd.it/abc/DASH_720.mp4", "hls_url": "https://v.redd.it/abc/HLSPlaylist.m3u8" } } }))
+		};
+		let text = || post(serde_json::json!({ "is_self": true, "permalink": "/r/rust/comments/abc/x/" }));
+		let prefs = |use_hls: &str, layout: &str| super::Preferences {
+			use_hls: use_hls.into(),
+			layout: layout.into(),
+			..Default::default()
+		};
+		assert!(super::feed_has_hls(&[text(), video(false)], &prefs("on", "card")));
+		assert!(super::feed_has_hls(&[video(false)], &prefs("on", "")));
+		assert!(!super::feed_has_hls(&[text()], &prefs("on", "card")));
+		assert!(!super::feed_has_hls(&[video(false)], &prefs("on", "clean")));
+		assert!(!super::feed_has_hls(&[video(false)], &prefs("off", "card")));
+		// Hidden NSFW posts aren't on the page
+		assert!(!super::feed_has_hls(&[video(true)], &prefs("on", "card")));
+	}
+
 	#[test]
 	fn test_redirect_stays_on_this_instance() {
 		let location = |path: &str| super::redirect(path).headers()["Location"].to_str().unwrap().to_string();

@@ -82,7 +82,7 @@ body %}
                                                 <p class="comment_body">{{ post.body|safe }}</p>
                                             </details>
                                         </div>
-                        {% endif %} {% endfor %} {% if prefs.use_hls == "on" %}
+                        {% endif %} {% endfor %} {% if crate::utils::feed_has_hls(posts, prefs) %}
                             <script src="/hls.min.js?v={{ crate::utils::short_git_hash() }}"></script>
                             <script src="/playHLSVideo.js?v={{ crate::utils::short_git_hash() }}"></script>
                         {% endif %}

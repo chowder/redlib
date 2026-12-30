@@ -310,36 +310,36 @@ async fn main() {
 	app.at("/opensearch.xml").get(|_| opensearch().boxed());
 	app
 		.at("/playHLSVideo.js")
-		.get(|_| resource(include_str!("../static/playHLSVideo.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/playHLSVideo.js"), "text/javascript", true).boxed());
 	app
 		.at("/autoplayVisible.js")
-		.get(|_| resource(include_str!("../static/autoplayVisible.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/autoplayVisible.js"), "text/javascript", true).boxed());
 	app
 		.at("/hls.min.js")
-		.get(|_| resource(include_str!("../static/hls.min.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/hls.min.js"), "text/javascript", true).boxed());
 	app
 		.at("/highlighted.js")
-		.get(|_| resource(include_str!("../static/highlighted.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/highlighted.js"), "text/javascript", true).boxed());
 	app
 		.at("/check_update.js")
-		.get(|_| resource(include_str!("../static/check_update.js"), "text/javascript", false).boxed());
-	app.at("/copy.js").get(|_| resource(include_str!("../static/copy.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/check_update.js"), "text/javascript", true).boxed());
+	app.at("/copy.js").get(|_| resource(include_str!("../static/copy.js"), "text/javascript", true).boxed());
 	app
 		.at("/themePreview.js")
-		.get(|_| resource(include_str!("../static/themePreview.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/themePreview.js"), "text/javascript", true).boxed());
 	app
 		.at("/static/keyboardcommands.js")
-		.get(|_| resource(include_str!("../static/keyboardcommands.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/keyboardcommands.js"), "text/javascript", true).boxed());
 	app
 		.at("/downloadGallery.js")
-		.get(|_| resource(include_str!("../static/downloadGallery.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/downloadGallery.js"), "text/javascript", true).boxed());
 	app
 		.at("/loadMoreComments.js")
-		.get(|_| resource(include_str!("../static/loadMoreComments.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/loadMoreComments.js"), "text/javascript", true).boxed());
 	app
 		.at("/searchTabs.js")
-		.get(|_| resource(include_str!("../static/searchTabs.js"), "text/javascript", false).boxed());
-	app.at("/share.js").get(|_| resource(include_str!("../static/share.js"), "text/javascript", false).boxed());
+		.get(|_| resource(include_str!("../static/searchTabs.js"), "text/javascript", true).boxed());
+	app.at("/share.js").get(|_| resource(include_str!("../static/share.js"), "text/javascript", true).boxed());
 
 	app.at("/commits.atom").get(|_| async move { proxy_commit_info().await }.boxed());
 	app.at("/instances.json").get(|_| async move { proxy_instances().await }.boxed());
