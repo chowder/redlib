@@ -101,38 +101,6 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 		return Ok(redirect(&["/user/", &sub_name[2..]].concat()));
 	}
 
-	// Request subreddit metadata
-	let mut about_error = None;
-	let sub = if !sub_name.contains('+') && sub_name != subscribed && sub_name != "popular" && sub_name != "all" {
-		// Regular subreddit, with new Reddit's sidebar fetched alongside
-		let (sub, widgets) = tokio::join!(subreddit(&sub_name, quarantined), widgets(&sub_name, quarantined));
-		about_error = sub.as_ref().err().cloned();
-		Subreddit {
-			widgets,
-			..sub.unwrap_or_default()
-		}
-	} else if sub_name == subscribed {
-		// Subscription feed
-		if req.uri().path().starts_with("/r/") {
-			subreddit(&sub_name, quarantined).await.unwrap_or_default()
-		} else {
-			Subreddit::default()
-		}
-	} else {
-		// Multireddit, all, popular
-		Subreddit {
-			name: sub_name.clone(),
-			..Subreddit::default()
-		}
-	};
-
-	let req_url = req.uri().to_string();
-	// Return landing page if this post if this is NSFW community but the user
-	// has disabled the display of NSFW content or if the instance is SFW-only.
-	if sub.nsfw && should_be_nsfw_gated(&req, &req_url) {
-		return Ok(nsfw_landing(req, req_url).await.unwrap_or_default());
-	}
-
 	let mut params = format!("&raw_json=1{}", default_timeframe(&sort, req.uri().query().unwrap_or_default()));
 	if sub_name == "popular" {
 		params.push_str(&format!("&geo_filter={}", prefs.geo_filter));
@@ -148,25 +116,53 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 	let redirect_url = url[1..].replace('?', "%3F").replace('&', "%26").replace('+', "%2B");
 	let filters = get_filters(&req);
 
+	// Request subreddit metadata
+	let mut about_error = None;
+	let in_subreddit = req.uri().path().starts_with("/r/");
+	let about = async {
+		if !sub_name.contains('+') && sub_name != subscribed && sub_name != "popular" && sub_name != "all" {
+			// Regular subreddit, with new Reddit's sidebar fetched alongside
+			let (sub, widgets) = tokio::join!(subreddit(&sub_name, quarantined), widgets(&sub_name, quarantined));
+			about_error = sub.as_ref().err().cloned();
+			Subreddit {
+				widgets,
+				..sub.unwrap_or_default()
+			}
+		} else if sub_name == subscribed {
+			// Subscription feed
+			if in_subreddit {
+				subreddit(&sub_name, quarantined).await.unwrap_or_default()
+			} else {
+				Subreddit::default()
+			}
+		} else {
+			// Multireddit, all, popular
+			Subreddit {
+				name: sub_name.clone(),
+				..Subreddit::default()
+			}
+		}
+	};
 	// If all requested subs are filtered, we don't need to fetch posts.
-	if sub_name.split('+').all(|s| filters.contains(s)) {
-		Ok(template(&SubredditTemplate {
-			sub,
-			posts: Vec::new(),
-			sort: (sort, param(&path, "t").unwrap_or_default()),
-			ends: (param(&path, "after").unwrap_or_default(), String::new()),
-			prefs,
-			url,
-			redirect_url,
-			is_filtered: true,
-			all_posts_filtered: false,
-			all_posts_hidden_nsfw: false,
-			no_posts: false,
-			nsfw_missing: None,
-		}))
-	} else {
+	let feed = async {
+		if sub_name.split('+').all(|s| filters.contains(s)) {
+			None
+		} else {
+			Some(Post::fetch_from(&path, quarantined).await)
+		}
+	};
+	// The posts don't depend on the metadata, so neither waits for the other
+	let (sub, fetched) = tokio::join!(about, feed);
+
+	let req_url = req.uri().to_string();
+	// Return landing page if this post if this is NSFW community but the user
+	// has disabled the display of NSFW content or if the instance is SFW-only.
+	if sub.nsfw && should_be_nsfw_gated(&req, &req_url) {
+		return Ok(nsfw_landing(req, req_url).await.unwrap_or_default());
+	}
+
+	if let Some(mut fetched) = fetched {
 		let asked = format!("/r/{sub_name}/{sort}");
-		let mut fetched = Post::fetch_from(&path, quarantined).await;
 		let first_page = param(&path, "after").unwrap_or_default().is_empty();
 		let nothing = fetched.as_ref().map_or(true, |(posts, ..)| posts.is_empty());
 		if nothing && first_page && (2..=MAX_CHECKED_MEMBERS).contains(&sub_name.split('+').count()) {
@@ -216,6 +212,21 @@ pub async fn community(req: Request<Body>) -> Result<Response<Body>, String> {
 				None => error(req, &msg).await,
 			},
 		}
+	} else {
+		Ok(template(&SubredditTemplate {
+			sub,
+			posts: Vec::new(),
+			sort: (sort, param(&path, "t").unwrap_or_default()),
+			ends: (param(&path, "after").unwrap_or_default(), String::new()),
+			prefs,
+			url,
+			redirect_url,
+			is_filtered: true,
+			all_posts_filtered: false,
+			all_posts_hidden_nsfw: false,
+			no_posts: false,
+			nsfw_missing: None,
+		}))
 	}
 }
 
